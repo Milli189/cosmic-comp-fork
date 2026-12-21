@@ -171,6 +171,10 @@ impl OverviewMode {
         }
     }
 
+    pub fn floating_alpha(&self) -> f32 {
+        1.0 - 0.4 * self.alpha().unwrap_or(0.0)
+    }
+
     pub fn is_active(&self) -> bool {
         matches!(self, OverviewMode::Started(_, _) | OverviewMode::Active(_))
     }
@@ -2827,6 +2831,10 @@ impl Shell {
                 && let Some(stack) = mapped.stack_ref()
             {
                 let idx = stack_state.idx.min(stack.len());
+                if let Some(workspace) = self.space_for(mapped) {
+                    toplevel_enter_output(&surface, &workspace.output);
+                    toplevel_enter_workspace(&surface, &workspace.handle);
+                }
                 stack.add_window(surface, Some(idx), None);
                 return mapped.clone();
             } else {
@@ -5143,7 +5151,7 @@ impl Shell {
                 // Must be set before `map_internal`/`unmap` below, as both may call
                 // intermediate `configure()`, which would send a configure event without the
                 // fullscreen state, causing clients like Chromium to cancel the transition.
-                mapped.set_fullscreen(true);
+                mapped.set_fullscreen(surface, true);
 
                 if let Some(state) = mapped.maximized_state.lock().unwrap().take() {
                     mapped.set_maximized(false);
@@ -5192,7 +5200,7 @@ impl Shell {
             // Must be set before `unmap_surface()`.
             // `Workspace::unmap_surface` may call intermediate `configure()` internally, which would send
             // a configure event without the fullscreen state, causing clients like Chromium to cancel the transition.
-            mapped.set_fullscreen(true);
+            mapped.set_fullscreen(surface, true);
 
             let from = workspace.element_geometry(&mapped).unwrap();
             let (surface, state) = workspace.unmap_surface(surface).unwrap();
